@@ -96,6 +96,7 @@ export default function App() {
               onUpdateTeacherSettings={setTeacherSettings}
               quizLogs={quizLogs}
               onClearLogs={handleClearLogs}
+              onGoToQuiz={() => setActiveTab('quiz')}
             />
           )}
         </div>
