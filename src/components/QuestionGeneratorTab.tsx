@@ -1,0 +1,397 @@
+import React, { useState, useEffect } from 'react';
+import { DiagnosticQuestion, TeacherSettings } from '../types';
+import { CURRICULUM_DOCS, PRESET_MISCONCEPTIONS } from '../data/curriculumData';
+import { QuestionCard } from './QuestionCard';
+import { Sparkles, ShieldAlert, BookOpen, Layers, Plus, Trash2, Loader2, CheckCircle, RefreshCw, Lock } from 'lucide-react';
+
+interface QuestionGeneratorTabProps {
+  onQuestionGenerated: (q: DiagnosticQuestion) => void;
+  onSendToQuiz: (q: DiagnosticQuestion) => void;
+  initialQuestion?: DiagnosticQuestion | null;
+  currentQuestion?: DiagnosticQuestion | null;
+  teacherSettings?: TeacherSettings;
+  onUpdateTeacherSettings?: (settings: TeacherSettings) => void;
+}
+
+export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
+  onQuestionGenerated,
+  onSendToQuiz,
+  currentQuestion,
+  teacherSettings,
+  onUpdateTeacherSettings,
+}) => {
+  const [selectedUnit, setSelectedUnit] = useState<string>(teacherSettings?.unit || '光合作用與養分合成');
+  const [selectedMisconceptions, setSelectedMisconceptions] = useState<string[]>(
+    teacherSettings?.misconceptions || [
+      '植物夜間只進行呼吸作用，白天只進行光合作用不進行呼吸作用',
+      '光合作用的主要目的是幫助人類與動物製造氧氣',
+      '光反應在白天發生，暗反應（碳反應）只在夜間發生',
+    ]
+  );
+  const [customMisconceptionInput, setCustomMisconceptionInput] = useState('');
+  const [contextStyle, setContextStyle] = useState<'experiment' | 'daily' | 'chart' | 'general'>(
+    teacherSettings?.contextStyle || 'experiment'
+  );
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(teacherSettings?.difficulty || 'medium');
+  const [customPrompt, setCustomPrompt] = useState(teacherSettings?.customPrompt || '');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const currentDoc = CURRICULUM_DOCS.find((d) => d.unit === selectedUnit) || CURRICULUM_DOCS[0];
+  const unitMisconceptions = PRESET_MISCONCEPTIONS.filter((m) => m.unit === selectedUnit);
+
+  const syncTeacherSettings = (overrides: Partial<TeacherSettings>) => {
+    if (onUpdateTeacherSettings) {
+      onUpdateTeacherSettings({
+        unit: overrides.unit ?? selectedUnit,
+        misconceptions: overrides.misconceptions ?? selectedMisconceptions,
+        contextStyle: overrides.contextStyle ?? contextStyle,
+        difficulty: overrides.difficulty ?? difficulty,
+        customPrompt: overrides.customPrompt ?? customPrompt,
+      });
+    }
+  };
+
+  const handleUnitChange = (unit: string) => {
+    setSelectedUnit(unit);
+    const newDocMisconceptions = PRESET_MISCONCEPTIONS.filter((m) => m.unit === unit).map((m) => m.concept);
+    const nextMisconceptions = newDocMisconceptions.slice(0, 3);
+    setSelectedMisconceptions(nextMisconceptions);
+    syncTeacherSettings({ unit, misconceptions: nextMisconceptions });
+  };
+
+  const toggleMisconception = (concept: string) => {
+    let next: string[];
+    if (selectedMisconceptions.includes(concept)) {
+      next = selectedMisconceptions.filter((c) => c !== concept);
+    } else {
+      next = [...selectedMisconceptions, concept];
+    }
+    setSelectedMisconceptions(next);
+    syncTeacherSettings({ misconceptions: next });
+  };
+
+  const handleAddCustomMisconception = () => {
+    if (customMisconceptionInput.trim()) {
+      if (!selectedMisconceptions.includes(customMisconceptionInput.trim())) {
+        const next = [...selectedMisconceptions, customMisconceptionInput.trim()];
+        setSelectedMisconceptions(next);
+        syncTeacherSettings({ misconceptions: next });
+      }
+      setCustomMisconceptionInput('');
+    }
+  };
+
+
+  const handleGenerate = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/generate-question', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          unit: selectedUnit,
+          misconceptions: selectedMisconceptions,
+          context_style:
+            contextStyle === 'experiment'
+              ? '國中生物探究實驗情境（如葉片澱粉測試、水草冒泡）'
+              : contextStyle === 'daily'
+              ? '日常生活與農業現象素養情境'
+              : contextStyle === 'chart'
+              ? '圖表數據分析與對照組實驗探究'
+              : '國中生常見生活觀察',
+          difficulty,
+          custom_prompt: customPrompt,
+        }),
+      });
+
+      const resData = await response.json();
+      if (resData.success && resData.data) {
+        onQuestionGenerated(resData.data);
+      } else {
+        const errorMsg =
+          typeof resData.error === 'string' && (resData.error.includes('{') || resData.error.includes('quota'))
+            ? '系統 AI 流量較高，請重試或切換單元產出診斷試題。'
+            : resData.error || '生成題目失敗，請重試';
+        setError(errorMsg);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setError('網絡請求發生異常，請重試');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Intro Header Banner */}
+      <div className="bg-white border border-slate-200 p-4 sm:p-5 rounded-xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1 max-w-4xl">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+              RAG + Pydantic 結構化診斷出題引擎
+            </span>
+            <span className="text-xs text-slate-400 font-medium hidden sm:inline">• 108 國中生物課綱</span>
+          </div>
+          <h2 className="text-lg font-bold text-slate-800 tracking-tight">
+            國中生物診斷出題與迷思誘答設計
+          </h2>
+          <p className="text-slate-600 text-xs leading-relaxed">
+            系統結合 RAG 檢索 108 國中生物課綱知識庫，強制輸入常見迷思概念以生成 2~3 個精準誘答選項 (Distractors)，並搭配嚴格邊界負向約束 (Guardrails)，絕不出高中生物範疇。
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Column: Controls */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+            <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2.5 uppercase tracking-wider">
+              <BookOpen className="w-4 h-4 text-indigo-600" />
+              1. 選擇 108 課綱單元
+            </h3>
+
+            {/* Unit Picker */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                國中生物單元
+              </label>
+              <select
+                id="select-unit"
+                value={selectedUnit}
+                onChange={(e) => handleUnitChange(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 transition"
+              >
+                {CURRICULUM_DOCS.map((doc) => (
+                  <option key={doc.id} value={doc.unit}>
+                    {doc.unit}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Guardrail Constraints Warning Box */}
+            <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg space-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>此單元嚴格負向約束 (Guardrails Constraints):</span>
+              </div>
+              <ul className="list-disc list-inside text-amber-900/80 space-y-0.5 font-mono text-[11px]">
+                {currentDoc.senior_high_prohibited_topics.slice(0, 3).map((topic, idx) => (
+                  <li key={idx}>{topic}</li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Misconceptions Selector */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider">
+                  <Layers className="w-4 h-4 text-teal-600" />
+                  2. 設定目標常見迷思概念清單
+                </h3>
+                <span className="text-xs text-slate-500 font-medium">已選 {selectedMisconceptions.length} 項</span>
+              </div>
+
+              {/* Preset Checklist */}
+              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                {unitMisconceptions.map((item) => {
+                  const isChecked = selectedMisconceptions.includes(item.concept);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => toggleMisconception(item.concept)}
+                      className={`w-full text-left p-2.5 rounded-lg border text-xs font-medium transition flex items-start gap-2 ${
+                        isChecked
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-semibold'
+                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border shrink-0 ${
+                          isChecked
+                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                            : 'border-slate-300 bg-white'
+                        }`}
+                      >
+                        {isChecked && <CheckCircle className="w-3.5 h-3.5" />}
+                      </span>
+                      <span className="leading-snug">{item.concept}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Misconception Input */}
+              <div className="flex gap-2 pt-0.5">
+                <input
+                  type="text"
+                  placeholder="自訂迷思概念 (如：植物吸水靠根壓)..."
+                  value={customMisconceptionInput}
+                  onChange={(e) => setCustomMisconceptionInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAddCustomMisconception()}
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  id="btn-add-custom-misconception"
+                  onClick={handleAddCustomMisconception}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> 新增
+                </button>
+              </div>
+
+              {/* Active Misconception Chips */}
+              {selectedMisconceptions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedMisconceptions.map((c, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-medium"
+                    >
+                      <span>{c}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleMisconception(c)}
+                        className="hover:text-red-600"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Context Style & Difficulty */}
+            <div className="grid grid-cols-2 gap-3 pt-0.5">
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  素養情境風格
+                </label>
+                <select
+                  id="select-context-style"
+                  value={contextStyle}
+                  onChange={(e: any) => {
+                    const val = e.target.value;
+                    setContextStyle(val);
+                    syncTeacherSettings({ contextStyle: val });
+                  }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="experiment">國中生物探究實驗</option>
+                  <option value="daily">日常生活現象應用</option>
+                  <option value="chart">圖表對照數據分析</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  試題難易度
+                </label>
+                <select
+                  id="select-difficulty"
+                  value={difficulty}
+                  onChange={(e: any) => {
+                    const val = e.target.value;
+                    setDifficulty(val);
+                    syncTeacherSettings({ difficulty: val });
+                  }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="easy">基礎概念 (Easy)</option>
+                  <option value="medium">標準素養 (Medium)</option>
+                  <option value="hard">深度診斷 (Hard)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Custom Extra Prompt */}
+            <div>
+              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                補充命題指示 (選填)
+              </label>
+              <textarea
+                id="input-custom-prompt"
+                rows={2}
+                placeholder="例如：請以『小明用黑紙片遮蓋葉片測試澱粉』為情境題幹..."
+                value={customPrompt}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomPrompt(val);
+                  syncTeacherSettings({ customPrompt: val });
+                }}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 resize-none"
+              />
+            </div>
+
+
+            {/* Generate Action Button */}
+            <button
+              id="btn-generate-question"
+              onClick={handleGenerate}
+              disabled={loading}
+              className={`w-full py-3 px-4 rounded-md font-bold text-sm flex items-center justify-center gap-2 shadow transition-colors ${
+                loading
+                  ? 'bg-slate-300 text-slate-600 cursor-not-allowed'
+                  : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md active:scale-[0.99]'
+              }`}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  <span>檢索 108 課綱並生成診斷試題中...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>生成國中生物診斷試題 (Pydantic JSON)</span>
+                </>
+              )}
+            </button>
+
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                {error}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: Output */}
+        <div className="lg:col-span-7">
+          {currentQuestion ? (
+            <QuestionCard question={currentQuestion} onSendToQuiz={onSendToQuiz} />
+          ) : (
+            <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center space-y-3 shadow-sm h-full flex flex-col justify-center items-center min-h-[380px]">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 mb-1">
+                <Sparkles className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-800">尚未生成診斷試題</h3>
+                <p className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
+                  請在左側設定 108 課綱單元與目標迷思概念，點擊「生成國中生物診斷試題」即可產出具備高誘惑力錯誤選項的診斷題目。
+                </p>
+              </div>
+
+              <button
+                id="btn-quick-demo"
+                onClick={handleGenerate}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition mt-2"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                一鍵試用【光合作用迷思診斷範例】
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+

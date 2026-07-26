@@ -1,0 +1,6 @@
+{
+  "name": "臺灣國中生物診斷出題引擎",
+  "description": "基於 RAG 與迷思概念導向的 108 國中生物課綱診斷出題與邊界管控系統",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
