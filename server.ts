@@ -11,10 +11,10 @@ import {
 import { getPythonCodeTemplate } from "./src/data/pythonScriptGenerator";
 import { generateDynamicUniqueQuestion } from "./src/data/fallbackQuestions";
 
-// Initialize Express App
+// Initialize Express App with Dynamic Cloud PORT
 const app = express();
-const PORT = 3000;
-const FASTAPI_URL = "http://127.0.0.1:8000";
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const FASTAPI_URL = process.env.FASTAPI_URL || "http://127.0.0.1:8000";
 
 app.use(express.json());
 
@@ -160,7 +160,7 @@ ${custom_prompt ? `【額外指示】: ${custom_prompt}` : ""}
         contents: userPrompt,
         config: {
           systemInstruction,
-          temperature: 0.8, // 提高隨機性確保每題獨特
+          temperature: 0.8,
           responseMimeType: "application/json",
           responseSchema: {
             type: Type.OBJECT,
