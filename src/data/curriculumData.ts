@@ -1,4 +1,46 @@
-import { CurriculumDoc, MisconceptionItem } from '../types';
+import { CurriculumDoc, MisconceptionItem, RegionalSustainabilityTopic } from '../types';
+
+export const BLOOMS_TAXONOMY_MAP: Record<string, string> = {
+  '記憶': '測試學生對基本名詞、作用場所、產物名稱等事實性知識的再認與回憶。',
+  '理解': '測試學生說明生理機制原理（如光反應與碳反應的關係、膽汁僅具乳化非酵素分解）。',
+  '應用': '引導學生將生物觀念應用於日常生活或新實驗情境（如檢測葉片澱粉、氣孔開閉調節）。',
+  '分析': '要求學生解析實驗數據、對比不同條件下細胞代謝差異或辨析常見迷思概念誘答。',
+  '評鑑': '引導學生評估實驗設計的合理性、控制變因或評估生態防護措施對生物圈的影響。',
+  '創造': '鼓勵學生結合課綱知識提出改進實驗提案或地方永續生態保育防護策略。'
+};
+
+export const REGIONAL_SUSTAINABILITY_TOPICS: RegionalSustainabilityTopic[] = [
+  {
+    id: 'sust_sun_moon_lake',
+    topic: '日月潭外來種生態平衡',
+    context: '日月潭引進外來魚種（如魚虎、綠水葵）後，對當地水域食物網能量流動與原生魚類光合作用/養分需求的衝擊。',
+    unit: '光合作用與養分合成'
+  },
+  {
+    id: 'sust_leopard_cat',
+    topic: '苗栗石虎棲地永續與養分循環',
+    context: '石虎生存棲地受道路切割（棲地破碎化），如何透過友善農作維持森林生態系有機質循環與生物多樣性。',
+    unit: '呼吸作用與能量釋放'
+  },
+  {
+    id: 'sust_black_faced_spoonbill',
+    topic: '曾文溪口黑面琵鷺濕地保護',
+    context: '七股濕地底棲生物與魚蝦的營養階層，黑面琵鷺覓食消化系統與濕地底棲養分吸收機制。',
+    unit: '消化系統與養分吸收'
+  },
+  {
+    id: 'sust_salmon_formosa',
+    topic: '七家灣溪櫻花鉤吻鮭水溫與蒸散',
+    context: '高山冷水溪流環境保護、高山植被木質部與氣孔蒸散作用對山區微氣候與水文的調節效應。',
+    unit: '植物物質運輸作用'
+  },
+  {
+    id: 'sust_kentung_deer',
+    topic: '墾丁梅花鹿復育與遺傳多樣性',
+    context: '梅花鹿野外復育族群小瓶頸效應與孟德爾基因遺傳，如何維繫臺灣特有亞種的遺傳多樣性與永續發展。',
+    unit: '遺傳學與孟德爾法則'
+  }
+];
 
 export const CURRICULUM_DOCS: CurriculumDoc[] = [
   {
@@ -33,7 +75,7 @@ export const CURRICULUM_DOCS: CurriculumDoc[] = [
     content: `【呼吸作用核心概念】
 1. 發生場所：主要在細胞內的粒線體進行（植物與動物細胞皆會進行）。
 2. 反應過程：細胞利用氧氣將葡萄糖分解，產生二氧化碳、水，並釋放出能量。
-   反應式概要：葡萄糖 + 氧氣 → 二共氧化碳 + 水 + 能量。
+   反應式概要：葡萄糖 + 氧氣 → 二氧化碳 + 水 + 能量。
 3. 作用時間：植物與動物無時無刻（白天與夜間）皆持續進行呼吸作用以維持生命。
 4. 氣體交換：呼吸作用產生的二氧化碳經由氣孔或呼吸器官排出體外；呼吸作用需要的氧氣由外界吸收。`,
     junior_high_boundaries: [

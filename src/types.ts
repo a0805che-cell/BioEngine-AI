@@ -16,6 +16,8 @@ export interface DiagnosticQuestion {
   };
   unit?: string;
   difficulty?: string;
+  blooms_level?: string;
+  sustainability_topic?: string;
   retrieved_context?: string[];
 }
 
@@ -36,11 +38,20 @@ export interface MisconceptionItem {
   correct_concept: string;
 }
 
+export interface RegionalSustainabilityTopic {
+  id: string;
+  topic: string;
+  context: string;
+  unit: string;
+}
+
 export interface GenerateRequest {
   unit: string;
   misconceptions: string[];
-  context_style?: 'experiment' | 'daily' | 'chart' | 'general';
+  context_style?: 'experiment' | 'daily' | 'chart' | 'sustainability' | 'general';
   difficulty?: 'easy' | 'medium' | 'hard';
+  blooms_level?: string;
+  sustainability_topic?: string;
   custom_prompt?: string;
   count?: number;
 }
@@ -51,13 +62,16 @@ export interface TestAttempt {
   isCorrect: boolean;
   diagnosedMisconception?: string;
   feedback: string;
+  blooms_level?: string;
 }
 
 export interface TeacherSettings {
   unit: string;
   misconceptions: string[];
-  contextStyle: 'experiment' | 'daily' | 'chart' | 'general';
+  contextStyle: 'experiment' | 'daily' | 'chart' | 'sustainability' | 'general';
   difficulty: 'easy' | 'medium' | 'hard';
+  bloomsLevel: string;
+  sustainabilityTopic: string;
   customPrompt: string;
 }
 
@@ -72,5 +86,6 @@ export interface QuizDiagnosticRecord {
   isCorrect: boolean;
   questionSnippet?: string;
   selectedOption?: string;
+  bloomsLevel?: string;
+  sustainabilityTopic?: string;
 }
-

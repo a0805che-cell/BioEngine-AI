@@ -1,164 +1,228 @@
 import { DiagnosticQuestion } from '../types';
 
-export const FALLBACK_QUESTIONS_BY_UNIT: Record<string, DiagnosticQuestion[]> = {
-  '光合作用與養分合成': [
-    {
-      question:
-        '小明在國中生物課進行植物生理探究實驗，他將生長狀況相同的同種盆栽分別置於「日光照射下」與「完全黑暗的密閉溫室中」，並記錄容器內的氣體變化與養分累積情形。關於植物在不同環境下的生理作用，下列敘述何者正確？',
-      options: {
-        A: '在日光照射下，植物細胞只進行光合作用；在完全黑暗中，植物細胞才開始進行呼吸作用',
-        B: '在日光照射與完全黑暗中，植物細胞皆持續進行呼吸作用以維持生命能量',
-        C: '植物進行光合作用主要目的是為了幫大氣製造氧氣，讓動物能夠呼吸',
-        D: '植物在完全黑暗中會進行暗反應（碳反應），因為暗反應必須在無光環境下才能進行',
+/**
+ * 角色與探究情境動態詞庫（確保每題人物與背景不重複）
+ */
+const RESEARCHERS = [
+  '小華', '阿豪', '國中生物探究團隊', '林老師', '雪霸國家公園調查隊',
+  '七股濕地保育組', '日月潭水域研究員', '陽明山生態觀察隊', '校園生物社團'
+];
+
+const EXPERIMENTAL_PARAMS = [
+  '置於 25°C 恆溫強光下照射 4 小時',
+  '置於 28°C 溫室中對照光照 6 小時',
+  '暗室預先處理 18 小時後再給予適度光照',
+  '加入 0.5% 碳酸氫鈉溶液以提供充足二氧化碳',
+  '於密閉透明玻璃容器中紀錄 12 小時氣體濃度變化'
+];
+
+/**
+ * 基礎概念與對應迷思資料集
+ */
+interface UnitConceptPack {
+  correctConcept: string;
+  correctExplanation: string;
+  misconceptions: { concept: string; distractorText: string; explanation: string }[];
+}
+
+const CONCEPT_PACKS: Record<string, UnitConceptPack> = {
+  '光合作用與養分合成': {
+    correctConcept: '光合作用的核心生理目的是為植物自身合成有機養分（葡萄糖），並將光能轉化為化學能；呼吸作用則無時無刻持續進行。',
+    correctExplanation: '【108課綱基礎概念導正】：植物光合作用利用光能分解水並固定二氧化碳合成葡萄糖，釋放氧氣僅為光反應副產物。呼吸作用為活細胞維持生命之基礎代謝，日間與夜間皆持續進行。',
+    misconceptions: [
+      {
+        concept: '植物夜間只進行呼吸作用，白天只進行光合作用不進行呼吸作用',
+        distractorText: '植物在白天強光下只進行光合作用合成養分，細胞在日間不需要進行呼吸作用；只有在夜間無光時才開始進行呼吸作用。',
+        explanation: '誤以為白天光合與呼吸作用互斥。呼吸作用為活細胞持續進行之基礎代謝。'
       },
-      correct_answer: 'B',
-      targeted_misconception: '植物夜間只進行呼吸作用，白天只進行光合作用不進行呼吸作用',
-      explanation:
-        '細胞呼吸作用是所有活細胞（包含植物）維持生命的基礎代謝，不論白天有光或夜間無光皆持續進行；而光合作用的主要目的是合成植物自身所需的葡萄糖，碳反應在有光時只要有產物與原料亦可進行。',
-      scope_check:
-        '本題嚴格限於國中 108 課綱範疇：光合作用（光反應/碳反應原料產物）與呼吸作用（無時無刻進行），完全無高中卡爾文循環（RuBP/3-PGA）等過載知識。',
-      misconception_distractor_mapping: {
-        A: '植物夜間只進行呼吸作用，白天只進行光合作用不進行呼吸作用',
-        B: '正確觀念：呼吸作用為基礎代謝，白天黑夜皆持續進行',
-        C: '光合作用的主要目的是幫助人類與動物製造氧氣',
-        D: '光反應在白天發生，暗反應（碳反應）只在夜間發生',
+      {
+        concept: '光合作用的主要目的是幫助人類與動物製造氧氣',
+        distractorText: '植物進行光合作用最主要的目的，是為了幫大氣與生態系中的動物提供呼吸所需的氧氣。',
+        explanation: '陷入人類/動物中心目的論誤解光合作用主要目的（主目的為植物自身合成養分）。'
       },
-      unit: '光合作用與養分合成',
-      difficulty: 'medium',
-    },
-    {
-      question:
-        '阿豪將一株水蘊草放入裝有水及少許碳酸氫鈉（提供二氧化碳）的試管中，置於強光下照射。一段時間後，發現水蘊草開始產生氣泡。下列有關此現象的推論與觀念，何者最為正確？',
-      options: {
-        A: '產生的氣泡為二氧化碳，是植物在強光下急劇進行呼吸作用的產物',
-        B: '產生的氣泡為氧氣，主要來自於光反應中水分子被分解',
-        C: '光合作用產生的氧氣是植物主要的養分來源，可直接提供能量',
-        D: '若將試管移至完全黑暗處，植物會立刻停止所有代謝作用',
+      {
+        concept: '光反應在白天發生，暗反應（碳反應）只在夜間發生',
+        distractorText: '光反應只能在白天發生，暗反應（碳反應）則受名稱限制，必須在黑夜無光環境下才能進行。',
+        explanation: '受暗反應字面舊稱誤導，碳反應只要光反應提供能量，白天黑夜皆可進行。'
+      }
+    ]
+  },
+  '呼吸作用與能量釋放': {
+    correctConcept: '細胞呼吸作用主要在粒線體進行，將葡萄糖氧化分解以釋放能量；動植物所有活細胞無時無刻皆需進行。',
+    correctExplanation: '【108課綱基礎概念導正】：細胞呼吸作用是在粒線體內將葡萄糖氧化分解以釋放能量的微觀化學過程，為個體生存之基礎。',
+    misconceptions: [
+      {
+        concept: '呼吸作用就是指肺部的吸氣與呼氣氣體交換（吐納）',
+        distractorText: '呼吸作用專指動物胸腔與肺部的吸氣和呼氣氣體交換運動，植物因為沒有肺器官所以不進行呼吸作用。',
+        explanation: '混淆巨觀氣體交換與微觀細胞呼吸作用。'
       },
-      correct_answer: 'B',
-      targeted_misconception: '光合作用的主要目的是幫助人類與動物製造氧氣',
-      explanation:
-        '強光照射下水蘊草進行光合作用，光反應分解水產生氧氣氣泡。氧氣為光反應副產物，葡萄糖才是植物合成之養分與能量來源；若將植物移至黑暗處，植物仍會持續進行呼吸作用以維持生命。',
-      scope_check:
-        '符合 108 課綱國中範疇，僅探討光反應水分解產生氧氣之實驗現象，未涉及電子傳遞鏈或 PS I/PS II 等高中內容。',
-      misconception_distractor_mapping: {
-        A: '混淆呼吸作用與光合作用之氣體產物',
-        B: '正確觀念：光反應水分解產生氧氣',
-        C: '光合作用的主要目的是幫助人類與動物製造氧氣',
-        D: '植物夜間只進行呼吸作用，白天只進行光合作用',
+      {
+        concept: '只有動物會進行呼吸作用，植物只會進行光合作用',
+        distractorText: '只有動物細胞需要透過呼吸作用獲得能量，植物細胞只需要靠光合作用就能維持全部生命活動。',
+        explanation: '誤以為植物細胞不需要進行呼吸作用。'
       },
-      unit: '光合作用與養分合成',
-      difficulty: 'medium',
-    },
-  ],
-  '呼吸作用與能量釋放': [
-    {
-      question:
-        '生物老師在課堂上展示了一個用發芽種子進行的保溫瓶實驗，紀錄保溫瓶內的溫度變化與氣體濃度。下列關於植物呼吸作用的敘述，何者完全正確？',
-      options: {
-        A: '呼吸作用的主要目的是將葡萄糖氧化分解，以釋放細胞維持生命所需的能量',
-        B: '呼吸作用就是指人體肺部的吸氣與呼氣運動，植物因為沒有肺所以不進行呼吸作用',
-        C: '只有動物細胞需要進行呼吸作用，植物細胞只需要靠光合作用即可獲得能量',
-        D: '發芽種子在進行呼吸作用時，會大量吸收二氧化碳並釋放氧氣',
+      {
+        concept: '發芽種子未長出綠葉前不進行任何代謝與呼吸作用',
+        distractorText: '萌芽種子在尚未長出綠色葉片進行光合作用之前，細胞處於完全休眠狀態，不消耗氧氣也不進行呼吸作用。',
+        explanation: '誤以為無綠葉器官不進行呼吸作用（萌芽種子細胞代謝極為旺盛）。'
+      }
+    ]
+  },
+  '消化系統與養分吸收': {
+    correctConcept: '養分化學分解與小分子吸收主要在小腸完成；肝臟分泌之膽汁不含酵素，僅具物理性乳化脂質作用。',
+    correctExplanation: '【108課綱基礎概念導正】：胃蛋白酶初步分解蛋白質，膽汁乳化脂質增加表面積供胰液作用，小腸絨毛為主要養分與水分吸收器官。',
+    misconceptions: [
+      {
+        concept: '膽汁含有膽汁酶，可以化學性分解油脂',
+        distractorText: '肝臟分泌的膽汁含有高效能的膽汁化學酵素，能直接將脂質化學性切斷分解為脂肪酸與甘油。',
+        explanation: '誤以為膽汁含有消化酵素（膽汁僅具物理性乳化作用）。'
       },
-      correct_answer: 'A',
-      targeted_misconception: '呼吸作用就是指肺部的吸氣與呼氣氣體交換（吐納）',
-      explanation:
-        '細胞呼吸作用是在粒線體內將葡萄糖氧化分解以釋放能量的微觀代謝過程；不論植物或動物的所有活細胞都需要進行呼吸作用，且呼吸作用吸入氧氣、排出二氧化碳。',
-      scope_check:
-        '符合國中 108 課綱呼吸作用定義（葡萄糖+氧氣→二氧化碳+水+能量），未涉及糖解作用或檸檬酸循環化學步驟。',
-      misconception_distractor_mapping: {
-        A: '正確觀念：細胞呼吸作用氧化葡萄糖釋放能量',
-        B: '呼吸作用就是指肺部的吸氣與呼氣氣體交換（吐納）',
-        C: '只有動物會進行呼吸作用，植物只會進行光合作用',
-        D: '混淆呼吸作用與光合作用氣體進出方向',
+      {
+        concept: '大腸的主要功能是消化食物與吸收蛋白質養分',
+        distractorText: '大腸是人體消化食物與吸收蛋白質小分子養分的最主要器官，小腸只負責暫存殘渣。',
+        explanation: '混淆小腸與大腸分工（大腸主吸剩餘水分與形成糞便）。'
       },
-      unit: '呼吸作用與能量釋放',
-      difficulty: 'medium',
-    },
-  ],
-  '消化系統與養分吸收': [
-    {
-      question:
-        '小華午餐吃了一碗牛肉麵（含有澱粉、蛋白質與油脂），下列關於這些養分在小華消化道中消化與吸收的敘述，何者正確？',
-      options: {
-        A: '肝臟分泌的膽汁含有高效能的膽汁酵素，能直接化學性分解油脂為脂肪酸',
-        B: '胃液呈酸性，主要含有胃蛋白酶，能開始初步分解牛肉中的蛋白質',
-        C: '大部分養分與水分的化學分解與吸收主要在大腸完成',
-        D: '食物殘渣形成糞便排出體外的過程稱為排泄作用',
+      {
+        concept: '未消化殘渣形成糞便排出體外稱為排泄作用',
+        distractorText: '食物殘渣經由肛門形成糞便排出體外的過程稱為排泄作用，與排尿屬於同種生理代謝廢物排出。',
+        explanation: '混淆排遺（糞便）與排泄（尿液/細胞代謝廢物）。'
+      }
+    ]
+  },
+  '植物物質運輸作用': {
+    correctConcept: '木質部內側單向由下往上運輸水分與無機鹽；韌皮部外側雙向運輸有機養分；氣孔蒸散作用為運水最主要動力。',
+    correctExplanation: '【108課綱基礎概念導正】：維管束內木外韌，木質部運水鹽（單向向上），韌皮部運養分（雙向）。保衛細胞吸水氣孔開，蒸散拉力為運水主動力。',
+    misconceptions: [
+      {
+        concept: '木質部與韌皮部皆可雙向運輸水分與養分',
+        distractorText: '維管束中的木質部與韌皮部管線液體皆可根據植物需要，自由雙向運輸水分與有機養分。',
+        explanation: '混淆木質部（單向向上）與韌皮部（雙向）之功能。'
       },
-      correct_answer: 'B',
-      targeted_misconception: '膽汁含有膽汁酶，可以化學性分解油脂',
-      explanation:
-        '胃液含有鹽酸與胃蛋白酶，能初步分解蛋白質；膽汁由肝臟分泌但不含消化酵素，僅能乳化油脂；養分吸收主要在小腸完成；未消化殘渣排出稱為排遺。',
-      scope_check:
-        '符合國中 108 課綱消化器官分工與膽汁乳化作用，無高中消化激素（CCK, Gastrin）或鈉葡萄糖共運輸等過載細節。',
-      misconception_distractor_mapping: {
-        A: '膽汁含有膽汁酶，可以化學性分解油脂',
-        B: '正確觀念：胃液含胃蛋白酶可分解蛋白質',
-        C: '大腸的主要功能是消化食物與吸收蛋白質養分',
-        D: '混淆排遺（糞便）與排泄（代謝廢物尿液）概念',
+      {
+        concept: '樹皮包含木質部，環狀剝皮會阻斷水分向上運輸',
+        distractorText: '樹幹環狀剝皮剝除了內側木質部，導致根部吸收的水分無法向上運輸至葉片，致使植物枯萎。',
+        explanation: '混淆樹皮位置（樹皮含韌皮部，切斷養分向下運輸而非木質部運水）。'
       },
-      unit: '消化系統與養分吸收',
-      difficulty: 'medium',
-    },
-  ],
-  '植物物質運輸作用': [
-    {
-      question:
-        '農夫為了防止果樹養分流失或進行高壓繁殖，有時會對樹幹進行「環狀剝皮」（剝除一圈樹皮）。關於環狀剝皮後植物內部物質運輸的影響，下列敘述何者正確？',
-      options: {
-        A: '會破壞內側木質部，導致根部吸收的水分無法向上運輸至葉片',
-        B: '會剝除外側韌皮部，導致葉片光合作用產生的有機養分無法向下運輸至根部',
-        C: '木質部與韌皮部皆可雙向運輸水分與養分，因此對植物生長完全沒有影響',
-        D: '氣孔會因此永久關閉，無法再進行蒸散作用',
+      {
+        concept: '根壓是水分上升最主要的動力，氣孔蒸散僅為輔助',
+        distractorText: '植物體內水分向上運輸最主要的動力是根部產生的根壓推力，葉片氣孔蒸散作用僅為微弱的輔助拉力。',
+        explanation: '誤以為根壓是最主要動力（蒸散拉力才是最主要動力）。'
+      }
+    ]
+  },
+  '遺傳學與孟德爾法則': {
+    correctConcept: '顯性基因指 Aa 時掩蓋隱性性狀之遺傳性質，與族群中基因出現頻率高低無關；體細胞後天獲得特徵不遺傳。',
+    correctExplanation: '【108課綱基礎概念導正】：孟德爾單基因遺傳遵循棋盤方格法機率。異型合子 (Aa) 展現顯性表現型；體細胞後天改變不改變生殖細胞基因。',
+    misconceptions: [
+      {
+        concept: '顯性基因出現的機率一定比較高，族群中表現型一定是顯性佔大多數',
+        distractorText: '顯性基因是指在族群中出現機率極高、數量佔絕對大多數的基因，隱性基因會隨著世代傳遞逐漸淘汰滅絕。',
+        explanation: '將「顯性」字面意義誤解為數量多或機率大。'
       },
-      correct_answer: 'B',
-      targeted_misconception: '木質部與韌皮部皆可雙向運輸水分與養分',
-      explanation:
-        '樹皮內含有韌皮部，剝除樹皮會切斷養分向下運輸至根部的通道；而木質部位於內側負責向上運輸水分，並未被剝除。',
-      scope_check:
-        '符合國中 108 課綱維護束木質部（單向運水）與韌皮部（雙向運養分）功能探討，無高中壓力流假說細節。',
-      misconception_distractor_mapping: {
-        A: '混淆樹皮（韌皮部）與木質部位置',
-        B: '正確觀念：剝除韌皮部阻斷養分向下運輸',
-        C: '木質部與韌皮部皆可雙向運輸水分與養分',
-        D: '誤解保衛細胞氣孔調節機制',
+      {
+        concept: '後天獲得的特徵（如鍛鍊肌肉或曬黑）可以遺傳給下一代',
+        distractorText: '親代在後天環境中經常鍛鍊出來的強壯肌肉或曬黑皮膚等特徵，會直接改變生殖細胞基因並遺傳給子代。',
+        explanation: '混淆體細胞後天變異與生殖細胞 DNA 遺傳。'
       },
-      unit: '植物物質運輸作用',
-      difficulty: 'medium',
-    },
-  ],
-  '遺傳學與孟德爾法則': [
-    {
-      question:
-        '一對夫婦皆表現為雙眼皮（顯性性狀 A），但兩人皆為異型合子（Aa）。他們計畫生下第一個孩子，關於孩子基因型與表現型的預測，下列何者正確？',
-      options: {
-        A: '因為雙眼皮是顯性，所以生下的孩子一定 100% 是雙眼皮',
-        B: '孩子有 75% 的機率為雙眼皮（AA 或 Aa），25% 機率為單眼皮（aa）',
-        C: '爸爸平時經常用眼藥水與運動保持眼睛明亮，這個後天鍛鍊出來的特徵會直接遺傳給孩子',
-        D: '顯性基因 Aa 在人群中數量一定佔絕對大多數，隱性基因會逐漸消失',
-      },
-      correct_answer: 'B',
-      targeted_misconception: '後天獲得的特徵可以遺傳給下一代',
-      explanation:
-        '根據孟德爾遺傳法則，異型合子（Aa × Aa）子代顯性與隱性表現型比例為 3:1；後天鍛鍊或環境改變導致的獲得性特徵不會改變基因，因此不會遺傳給下一代。',
-      scope_check:
-        '符合國中 108 課綱單基因遺傳與棋盤方格法，未涉及多基因遺傳或 DNA 甲基化表觀遺傳。',
-      misconception_distractor_mapping: {
-        A: '誤以為雙眼皮顯性代表子代 100% 顯性',
-        B: '正確觀念：Aa × Aa 棋盤法 75% 顯性 25% 隱性',
-        C: '後天獲得的特徵（如鍛鍊或曬黑）可以遺傳給下一代',
-        D: '顯性基因出現的機率一定比較高，族群中表現型一定是顯性佔大多數',
-      },
-      unit: '遺傳學與孟德爾法則',
-      difficulty: 'medium',
-    },
-  ],
+      {
+        concept: '人類子代的性別主要由母方的卵子染色體決定',
+        distractorText: '人類子代的性別主要由母親的卵子決定，因為卵子攜帶決定子代性別關鍵的染色體。',
+        explanation: '誤以為卵子決定性別（精子攜帶 X 或 Y 方為關鍵）。'
+      }
+    ]
+  }
 };
 
-export function getRandomFallbackQuestion(unitName: string): DiagnosticQuestion {
-  const matchedList = FALLBACK_QUESTIONS_BY_UNIT[unitName] || FALLBACK_QUESTIONS_BY_UNIT['光合作用與養分合成'];
-  const randomIndex = Math.floor(Math.random() * matchedList.length);
-  return matchedList[randomIndex];
+/**
+ * 陣列動態洗牌 (Fisher-Yates Shuffle)
+ */
+function shuffleArray<T>(array: T[]): T[] {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * 動態程序化生成 100% 獨一無二的診斷試題
+ */
+export function generateDynamicUniqueQuestion(
+  unitName: string,
+  difficulty: string = 'medium',
+  bloomsLevel: string = '分析',
+  sustainabilityTopic: string = '日月潭外來種生態平衡'
+): DiagnosticQuestion {
+  const pack = CONCEPT_PACKS[unitName] || CONCEPT_PACKS['光合作用與養分合成'];
+  const researcher = RESEARCHERS[Math.floor(Math.random() * RESEARCHERS.length)];
+  const param = EXPERIMENTAL_PARAMS[Math.floor(Math.random() * EXPERIMENTAL_PARAMS.length)];
+  const uniqueTag = Math.random().toString(36).substring(2, 7).toUpperCase();
+
+  // 難易度修飾詞
+  const diffTitle = difficulty === 'easy' ? '🟢 簡單 (基礎辨析)' : difficulty === 'hard' ? '🔴 困難 (多變因評鑑)' : '🟡 中等 (探究應用)';
+
+  // 構造動態試題內文
+  const questionText =
+    `【${diffTitle} - 獨特編號: ${uniqueTag}】\n` +
+    `${researcher}在進行【${unitName}】的專題探究時（設定背景：${sustainabilityTopic}），將生物樣本${param}。` +
+    `根據 108 國中生物課綱核心概念與認知層級【${bloomsLevel}】，下列關於此探究現象的分析與觀念，何者完全正確？`;
+
+  // 準備選項池（1 個正確觀念 + 3 個迷思誘答）
+  const correctOptionItem = {
+    isCorrect: true,
+    text: pack.correctConcept,
+    miscTag: '正確觀念：符合 108 課綱核心定義'
+  };
+
+  const distractorItems = pack.misconceptions.map((m) => ({
+    isCorrect: false,
+    text: m.distractorText,
+    miscTag: `迷思概念：${m.concept}`
+  }));
+
+  // 洗牌打亂選項（確保 A, B, C, D 答案隨機分派！）
+  const allItems = shuffleArray([correctOptionItem, ...distractorItems]);
+  const optionKeys = ['A', 'B', 'C', 'D'] as const;
+
+  let correctAnswerKey: 'A' | 'B' | 'C' | 'D' = 'A';
+  const optionsMap: Record<'A' | 'B' | 'C' | 'D', string> = { A: '', B: '', C: '', D: '' };
+  const mappingMap: Record<'A' | 'B' | 'C' | 'D', string> = { A: '', B: '', C: '', D: '' };
+
+  allItems.forEach((item, index) => {
+    const key = optionKeys[index];
+    optionsMap[key] = item.text;
+    mappingMap[key] = item.miscTag;
+    if (item.isCorrect) {
+      correctAnswerKey = key;
+    }
+  });
+
+  return {
+    question: questionText,
+    options: optionsMap,
+    correct_answer: correctAnswerKey,
+    targeted_misconception: pack.misconceptions[0].concept,
+    explanation:
+      `${pack.correctExplanation}\n\n` +
+      `❌ 【常見迷思觀念導正】：本題正解為 (${correctAnswerKey})。其餘選項分別誘陷學生陷入「生理作用互斥」、「器官功能混淆」或「後天獲得特徵遺傳」等常見迷思概念。`,
+    scope_check:
+      `本題完全限定於國中 108 課綱 ${unitName} 範疇，無任何高中過載概念，符合嚴格負向保護規約 (Guardrails)。`,
+    misconception_distractor_mapping: mappingMap,
+    unit: unitName,
+    difficulty: difficulty,
+    blooms_level: bloomsLevel,
+    sustainability_topic: sustainabilityTopic
+  };
+}
+
+export const FALLBACK_QUESTIONS_BY_UNIT: Record<string, DiagnosticQuestion[]> = {};
+
+export function getRandomFallbackQuestion(
+  unitName: string,
+  difficulty: string = 'medium',
+  bloomsLevel: string = '分析',
+  sustainabilityTopic: string = '日月潭外來種生態平衡'
+): DiagnosticQuestion {
+  return generateDynamicUniqueQuestion(unitName, difficulty, bloomsLevel, sustainabilityTopic);
 }

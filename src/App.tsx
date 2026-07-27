@@ -8,7 +8,7 @@ import { DiagnosticQuestion, TeacherSettings, QuizDiagnosticRecord } from './typ
 import { Header } from './components/Header';
 import { QuizTesterTab } from './components/QuizTesterTab';
 import { TeacherAdminConsole } from './components/TeacherAdminConsole';
-import { Sparkles, Dna } from 'lucide-react';
+import { Sparkles, Dna, Leaf } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('quiz');
@@ -21,8 +21,10 @@ export default function App() {
       '光合作用的主要目的是幫助人類與動物製造氧氣',
       '光反應在白天發生，暗反應（碳反應）只在夜間發生',
     ],
-    contextStyle: 'experiment',
+    contextStyle: 'sustainability',
     difficulty: 'medium',
+    bloomsLevel: '分析',
+    sustainabilityTopic: '日月潭外來種生態平衡',
     customPrompt: '',
   });
 
@@ -101,7 +103,6 @@ export default function App() {
           )}
         </div>
 
-
         {/* Footer */}
         <footer className="bg-white border-t border-slate-200 py-3.5 px-6 text-xs text-slate-500 shrink-0">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -110,14 +111,16 @@ export default function App() {
               <span className="font-semibold text-slate-700">
                 台灣國中生物 108 課綱診斷出題引擎
               </span>
-              <span>• RAG + Pydantic JSON + Guardrails</span>
+              <span>• FastAPI Python + Bloom's Taxonomy + 地方永續生態</span>
             </div>
 
             <div className="flex items-center gap-3 text-slate-500">
-              <span>Python 3.10+ / LangChain / Chroma</span>
+              <span className="flex items-center gap-1 text-emerald-700 font-medium">
+                <Leaf className="w-3.5 h-3.5" /> 地方永續發展教育 (SDGs)
+              </span>
               <span>•</span>
-              <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                <Sparkles className="w-3.5 h-3.5" /> Gemini 3.6 Flash
+              <span className="flex items-center gap-1 text-indigo-600 font-medium">
+                <Sparkles className="w-3.5 h-3.5" /> Gemini 3.6 Flash / FastAPI
               </span>
             </div>
           </div>
@@ -126,5 +129,3 @@ export default function App() {
     </div>
   );
 }
-
-
