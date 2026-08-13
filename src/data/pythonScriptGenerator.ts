@@ -118,9 +118,9 @@ class BioDiagnosticRAGEngine:
         if not self.api_key:
             raise ValueError("請設定 GEMINI_API_KEY 環境變數或傳入 api_key 參數！")
 
-        # 2. 初始化 LLM 與 Embeddings (Gemini 3.6 Flash & Gemini Embedding)
+        # 2. 初始化 LLM 與 Embeddings (Gemini 2.0 Flash & Gemini Embedding)
         self.llm = ChatGoogleGenerativeAI(
-            model="gemini-3.6-flash",
+            model="gemini-2.0-flash",
             google_api_key=self.api_key,
             temperature=0.3, # 較低溫度保持課綱精準度
         )

@@ -15,7 +15,6 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  LogOut,
   ArrowRight,
 } from 'lucide-react';
 
@@ -42,14 +41,8 @@ export const TeacherAdminConsole: React.FC<TeacherAdminConsoleProps> = ({
 }) => {
   const [adminSubTab, setAdminSubTab] = useState<'generator' | 'results' | 'knowledge' | 'python'>('generator');
 
-  // Password Protection State
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem('teacher_console_auth') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Password Protection State (Automatically locks when entering Teacher Console)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -59,24 +52,8 @@ export const TeacherAdminConsole: React.FC<TeacherAdminConsoleProps> = ({
     if (passwordInput.trim() === 'bio1234') {
       setIsAuthenticated(true);
       setErrorMessage('');
-      try {
-        sessionStorage.setItem('teacher_console_auth', 'true');
-      } catch (err) {
-        console.error(err);
-      }
     } else {
       setErrorMessage('密碼錯誤！請輸入正確的教師管理控制台密碼 (預設密碼：bio1234)');
-    }
-  };
-
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setPasswordInput('');
-    setErrorMessage('');
-    try {
-      sessionStorage.removeItem('teacher_console_auth');
-    } catch (err) {
-      console.error(err);
     }
   };
 
@@ -186,15 +163,6 @@ export const TeacherAdminConsole: React.FC<TeacherAdminConsoleProps> = ({
               </p>
             </div>
           </div>
-
-          <button
-            id="btn-logout-teacher-console"
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-bold transition border border-slate-200 shrink-0 self-start sm:self-center"
-          >
-            <LogOut className="w-3.5 h-3.5 text-slate-500" />
-            <span>鎖定控制台</span>
-          </button>
         </div>
 
         {/* Sub-Tabs Selector Bar */}

@@ -45,8 +45,8 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
   onRecordQuizLog,
 }) => {
   const [selectedUnit, setSelectedUnit] = useState<string>(teacherSettings?.unit || '光合作用與養分合成');
-  const [selectedClass, setSelectedClass] = useState<string>('701');
-  const [selectedSeat, setSelectedSeat] = useState<string>('01');
+  const [selectedClass, setSelectedClass] = useState<string>('');
+  const [selectedSeat, setSelectedSeat] = useState<string>('');
   const [activeQuestion, setActiveQuestion] = useState<DiagnosticQuestion | null>(currentQuestion);
   const [selectedOption, setSelectedOption] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +68,7 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
   const [questionAttempts, setQuestionAttempts] = useState<Record<number, number>>({});
   const [recordedMisconceptions, setRecordedMisconceptions] = useState<string[]>([]);
   const [isLoggedThisRun, setIsLoggedThisRun] = useState<boolean>(false);
+  const [quizQuestionsHistory, setQuizQuestionsHistory] = useState<string[]>([]);
 
   const [testResult, setTestResult] = useState<{
     isCorrect: boolean;
@@ -111,13 +112,14 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
     setQuestionAttempts({});
     setRecordedMisconceptions([]);
     setIsLoggedThisRun(false);
+    setQuizQuestionsHistory([]);
     setActiveQuestion(null);
     setSelectedOption(null);
     setTestResult(null);
     setGenError(null);
   };
 
-  const handleGenerateQuestion = async (overrideCount?: number) => {
+  const handleGenerateQuestion = async (overrideCount?: number, historyOverride?: string[]) => {
     setGenerating(true);
     setGenError(null);
     setSelectedOption(null);
@@ -125,6 +127,76 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
     setAttemptCount(1);
 
     const targetCount = overrideCount || questionCount;
+    const historyToUse = historyOverride !== undefined ? historyOverride : (targetCount === 1 ? [] : quizQuestionsHistory);
+
+    if (targetCount === 1) {
+      // 1. Verify class & seat are selected
+      if (!selectedClass || !selectedSeat) {
+        setGenError('請先選擇「班級選單」與「座號選單」，再點擊生成診斷試題！');
+        setGenerating(false);
+        return;
+      }
+
+      // 2. 12-hour restriction check per (student = class + seat, unit)
+      try {
+        const rawRecords = localStorage.getItem('diagnostic_quiz_generation_records');
+        const records: Array<{ className: string; seatNo: string; unit: string; timestamp: number }> = rawRecords
+          ? JSON.parse(rawRecords)
+          : [];
+
+        const now = Date.now();
+        const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+        const existingRecord = records.find(
+          (r) =>
+            r.className === selectedClass &&
+            r.seatNo === selectedSeat &&
+            r.unit === selectedUnit &&
+            now - r.timestamp < TWELVE_HOURS_MS
+        );
+
+        if (existingRecord) {
+          const elapsed = now - existingRecord.timestamp;
+          const remainingMs = TWELVE_HOURS_MS - elapsed;
+          const remainingHours = Math.floor(remainingMs / (1000 * 60 * 60));
+          const remainingMins = Math.max(1, Math.ceil((remainingMs % (1000 * 60 * 60)) / (1000 * 60)));
+
+          const lastDate = new Date(existingRecord.timestamp);
+          const formattedLastTime = `${lastDate.getFullYear()}/${String(lastDate.getMonth() + 1).padStart(2, '0')}/${String(
+            lastDate.getDate()
+          ).padStart(2, '0')} ${String(lastDate.getHours()).padStart(2, '0')}:${String(lastDate.getMinutes()).padStart(2, '0')}`;
+
+          setGenError(
+            `【12小時生成限制】學生（${selectedClass} 班 ${selectedSeat} 號）在 12 小時內已針對「${selectedUnit}」生成過診斷試題。同一位學生在 12 小時內，同一單元僅限生成 1 次。（上次生成：${formattedLastTime}，剩餘等待時間：${remainingHours > 0 ? `${remainingHours} 小時 ` : ''}${remainingMins} 分鐘）`
+          );
+          setGenerating(false);
+          return;
+        }
+      } catch (e) {
+        console.error('Error checking quiz generation limit records:', e);
+      }
+
+      setQuizQuestionsHistory([]);
+    }
+
+    // Progressive Difficulty per Question Index (1 -> 5):
+    // 第1題: 🟢 簡單 (108課綱基本概念記憶與辨析)
+    // 第2題: 🟢 簡單 (觀念延伸與探究)
+    // 第3題: 🟡 中等 (對照實驗步驟與圖表數據)
+    // 第4題: 🟡 中等 (生活情境與農藝實務應用)
+    // 第5題: 🔴 困難 (綜合多變因分析與誘答陷阱)
+    const progressiveDifficulty =
+      targetCount === 1 ? 'easy' :
+      targetCount === 2 ? 'easy' :
+      targetCount === 3 ? 'medium' :
+      targetCount === 4 ? 'medium' : 'hard';
+
+    const progressiveStyle =
+      targetCount === 1 ? '國中生物108課綱基礎概念記憶與辨析' :
+      targetCount === 2 ? '觀念延伸與養分轉化器官機制' :
+      targetCount === 3 ? '對照實驗步驟與藥劑變因控制' :
+      targetCount === 4 ? '24小時動態數據感測曲線' :
+      '綜合多變因深度分析與農藝生態實務';
 
     // Use Teacher Console's configured misconceptions if unit matches, or fallback to preset list for the unit
     const activeMisconceptions =
@@ -132,20 +204,6 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
         ? teacherSettings.misconceptions
         : PRESET_MISCONCEPTIONS.filter((m) => m.unit === selectedUnit).map((m) => m.concept);
 
-    // Apply Teacher Console settings (Teacher Control Priority)
-    const contextStyleMap = {
-      experiment: '國中生物探究實驗情境（如葉片澱粉測試、水草冒泡）',
-      daily: '日常生活現象與農業應用素養情境',
-      chart: '圖表數據分析與對照組實驗探究',
-      general: '國中生常見生活觀察',
-    };
-
-    const contextStyleText =
-      teacherSettings?.contextStyle
-        ? contextStyleMap[teacherSettings.contextStyle]
-        : '國中生物探究實驗情境與日常生活現象素養題';
-
-    const difficultyText = teacherSettings?.difficulty || 'medium';
     const customPromptText = teacherSettings?.customPrompt || '';
 
     try {
@@ -155,15 +213,48 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
         body: JSON.stringify({
           unit: selectedUnit,
           misconceptions: activeMisconceptions.length > 0 ? activeMisconceptions : ['對該生物單元的常見概念有誤解'],
-          context_style: contextStyleText,
-          difficulty: difficultyText,
+          context_style: progressiveStyle,
+          difficulty: progressiveDifficulty,
           custom_prompt: customPromptText,
+          question_index: targetCount,
+          scenario_seed: `SEED-Q${targetCount}-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+          previous_questions: historyToUse,
         }),
       });
 
       const resData = await response.json();
       if (resData.success && resData.data) {
         setActiveQuestion(resData.data);
+        if (resData.data.question) {
+          setQuizQuestionsHistory((prev) => [...prev, resData.data.question]);
+        }
+
+        // Record generation timestamp for Question 1
+        if (targetCount === 1) {
+          try {
+            const rawRecords = localStorage.getItem('diagnostic_quiz_generation_records');
+            const records: Array<{ className: string; seatNo: string; unit: string; timestamp: number }> = rawRecords
+              ? JSON.parse(rawRecords)
+              : [];
+
+            const now = Date.now();
+            const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+
+            // Keep valid unexpired records and push new generation record
+            const validRecords = records.filter((r) => now - r.timestamp < TWELVE_HOURS_MS);
+            validRecords.push({
+              className: selectedClass,
+              seatNo: selectedSeat,
+              unit: selectedUnit,
+              timestamp: now,
+            });
+
+            localStorage.setItem('diagnostic_quiz_generation_records', JSON.stringify(validRecords));
+          } catch (e) {
+            console.error('Error saving quiz generation timestamp:', e);
+          }
+        }
+
         if (onQuestionGenerated) {
           onQuestionGenerated(resData.data);
         }
@@ -232,11 +323,17 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
     setIsLoggedThisRun(false);
     setSelectedOption(null);
     setTestResult(null);
-    handleGenerateQuestion(1);
+    setQuizQuestionsHistory([]);
+    handleGenerateQuestion(1, []);
   };
 
   const handleSelectOption = async (optionKey: 'A' | 'B' | 'C' | 'D') => {
-    if (!activeQuestion || submitting || testResult !== null) return;
+    if (!activeQuestion || submitting || (testResult !== null && testResult.isCorrect)) return;
+    
+    if (testResult !== null && !testResult.isCorrect) {
+      setAttemptCount((prev) => prev + 1);
+    }
+
     setSelectedOption(optionKey);
     setSubmitting(true);
     setTestResult(null);
@@ -324,7 +421,7 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold rounded-md">
-                已選擇：{selectedClass} 班 {selectedSeat} 號
+                已選擇：{selectedClass ? `${selectedClass} 班` : '未選擇班級'} {selectedSeat ? `${selectedSeat} 號` : '未選擇座號'}
               </span>
               <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-300 rounded-md shadow-sm text-amber-900 font-extrabold text-xs sm:text-sm">
                 <Award className="w-4 h-4 text-amber-600" />
@@ -345,10 +442,17 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
                 id="select-class-dropdown"
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm transition"
+                className={`w-full border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm transition cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 ${
+                  selectedClass
+                    ? 'bg-white text-slate-900 font-bold'
+                    : 'bg-slate-100/90 text-slate-400 font-medium'
+                }`}
               >
+                <option value="" disabled className="text-slate-400 font-normal">
+                  請選擇班級
+                </option>
                 {CLASSES.map((cls) => (
-                  <option key={cls} value={cls}>
+                  <option key={cls} value={cls} className="text-slate-900 font-semibold">
                     {cls} 班
                   </option>
                 ))}
@@ -363,10 +467,17 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
                 id="select-seat-dropdown"
                 value={selectedSeat}
                 onChange={(e) => setSelectedSeat(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm transition"
+                className={`w-full border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm transition cursor-pointer shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 ${
+                  selectedSeat
+                    ? 'bg-white text-slate-900 font-bold'
+                    : 'bg-slate-100/90 text-slate-400 font-medium'
+                }`}
               >
+                <option value="" disabled className="text-slate-400 font-normal">
+                  請選擇座號
+                </option>
                 {SEATS.map((seat) => (
-                  <option key={seat} value={seat}>
+                  <option key={seat} value={seat} className="text-slate-900 font-semibold">
                     {seat} 號
                   </option>
                 ))}
@@ -391,6 +502,10 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
               <p className="text-xs text-slate-500 mt-0.5">
                 已依據教師管理控制台設定選擇「{selectedUnit}」與 {teacherSettings?.misconceptions.length || 0} 項目標迷思概念，點擊「生成診斷試題」獲取即時診斷。
               </p>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 mt-1 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold rounded-md">
+                <span className="font-bold text-amber-600">🔒 測驗規則：</span>
+                <span>同 1 位學生（班級 + 座號）在 12 小時內，同 1 個單元只能生成診斷試題 1 次。</span>
+              </div>
             </div>
           </div>
 
@@ -550,23 +665,26 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
                 <span className="px-2.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold">
                   第 {questionCount} / 5 題
                 </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded border text-xs font-bold ${
+                    questionCount === 1 || questionCount === 2
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : questionCount === 3 || questionCount === 4
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                  }`}
+                >
+                  {questionCount === 1 || questionCount === 2
+                    ? '🟢 簡單 (基礎概念)'
+                    : questionCount === 3 || questionCount === 4
+                    ? '🟡 中等 (對照與圖表)'
+                    : '🔴 困難 (多變因與誘答)'}
+                </span>
                 <span className="px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                   {attemptCount === 1
                     ? '第 1 次作答 (答對給 20 分)'
                     : `重新作答第 ${attemptCount} 次 (答對給 ${getScoreForAttempt(attemptCount)} 分)`}
                 </span>
-              </div>
-
-              {/* Header Buttons: 重新作答 */}
-              <div className="flex items-center gap-2">
-                <button
-                  id="btn-reset-quiz"
-                  onClick={handleResetQuiz}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
-                >
-                  <RefreshCcw className="w-3.5 h-3.5" />
-                  <span>重新作答</span>
-                </button>
               </div>
             </div>
 
@@ -588,13 +706,13 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
                     key={key}
                     type="button"
                     id={`quiz-option-${key}`}
-                    disabled={submitting || testResult !== null}
+                    disabled={submitting || (testResult !== null && testResult.isCorrect)}
                     onClick={() => handleSelectOption(key)}
                     className={`w-full text-left p-4 rounded-lg border transition-all flex items-start justify-between gap-3 shadow-sm ${
                       isSelected
                         ? 'bg-indigo-50/90 border-2 border-indigo-600 text-indigo-950 font-medium'
                         : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-slate-50/60'
-                    } ${submitting || testResult !== null ? 'cursor-default' : 'cursor-pointer'}`}
+                    } ${submitting || (testResult !== null && testResult.isCorrect) ? 'cursor-default' : 'cursor-pointer'}`}
                   >
                     <div className="flex items-start gap-3">
                       <span
@@ -662,7 +780,7 @@ export const QuizTesterTab: React.FC<QuizTesterTabProps> = ({
                           回答錯誤 • 觸發迷思概念診斷
                         </h3>
                         <p className="text-xs text-amber-700">
-                          請閱讀下方診斷建議並點擊「重新作答」以修正觀念。
+                          請閱讀下方診斷建議，並直接選擇其他選項以修正觀念。
                         </p>
                       </div>
                     </>

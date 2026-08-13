@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { DiagnosticQuestion, TeacherSettings } from '../types';
-import { CURRICULUM_DOCS, PRESET_MISCONCEPTIONS, BLOOMS_TAXONOMY_MAP, REGIONAL_SUSTAINABILITY_TOPICS } from '../data/curriculumData';
+import { CURRICULUM_DOCS, PRESET_MISCONCEPTIONS } from '../data/curriculumData';
 import { QuestionCard } from './QuestionCard';
-import { Sparkles, ShieldAlert, BookOpen, Layers, Plus, Trash2, Loader2, CheckCircle, RefreshCw, Award, Leaf } from 'lucide-react';
+import { Sparkles, ShieldAlert, BookOpen, Layers, Plus, Trash2, Loader2, CheckCircle, RefreshCw, Dices, Fingerprint } from 'lucide-react';
 
 interface QuestionGeneratorTabProps {
   onQuestionGenerated: (q: DiagnosticQuestion) => void;
@@ -29,17 +29,21 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
     ]
   );
   const [customMisconceptionInput, setCustomMisconceptionInput] = useState('');
-  const [contextStyle, setContextStyle] = useState<'experiment' | 'daily' | 'chart' | 'sustainability' | 'general'>(
-    teacherSettings?.contextStyle || 'sustainability'
+  const [contextStyle, setContextStyle] = useState<'experiment' | 'daily' | 'chart' | 'general'>(
+    teacherSettings?.contextStyle || 'experiment'
   );
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(teacherSettings?.difficulty || 'medium');
-  const [bloomsLevel, setBloomsLevel] = useState<string>(teacherSettings?.bloomsLevel || '分析');
-  const [sustainabilityTopic, setSustainabilityTopic] = useState<string>(
-    teacherSettings?.sustainabilityTopic || '日月潭外來種生態平衡'
-  );
   const [customPrompt, setCustomPrompt] = useState(teacherSettings?.customPrompt || '');
+  const [scenarioSeed, setScenarioSeed] = useState<string>(
+    () => `SEED-${Math.floor(100000 + Math.random() * 900000)}`
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previousQuestionTexts, setPreviousQuestionTexts] = useState<string[]>([]);
+
+  const handleRefreshSeed = () => {
+    setScenarioSeed(`SEED-${Math.floor(100000 + Math.random() * 900000)}`);
+  };
 
   const currentDoc = CURRICULUM_DOCS.find((d) => d.unit === selectedUnit) || CURRICULUM_DOCS[0];
   const unitMisconceptions = PRESET_MISCONCEPTIONS.filter((m) => m.unit === selectedUnit);
@@ -51,8 +55,6 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
         misconceptions: overrides.misconceptions ?? selectedMisconceptions,
         contextStyle: overrides.contextStyle ?? contextStyle,
         difficulty: overrides.difficulty ?? difficulty,
-        bloomsLevel: overrides.bloomsLevel ?? bloomsLevel,
-        sustainabilityTopic: overrides.sustainabilityTopic ?? sustainabilityTopic,
         customPrompt: overrides.customPrompt ?? customPrompt,
       });
     }
@@ -63,13 +65,6 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
     const newDocMisconceptions = PRESET_MISCONCEPTIONS.filter((m) => m.unit === unit).map((m) => m.concept);
     const nextMisconceptions = newDocMisconceptions.slice(0, 3);
     setSelectedMisconceptions(nextMisconceptions);
-
-    // 同步預設地方永續主題
-    const defaultSust = REGIONAL_SUSTAINABILITY_TOPICS.find((st) => st.unit === unit);
-    if (defaultSust) {
-      setSustainabilityTopic(defaultSust.topic);
-    }
-
     syncTeacherSettings({ unit, misconceptions: nextMisconceptions });
   };
 
@@ -95,6 +90,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
     }
   };
 
+
   const handleGenerate = async () => {
     setLoading(true);
     setError(null);
@@ -107,22 +103,27 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
           unit: selectedUnit,
           misconceptions: selectedMisconceptions,
           context_style:
-            contextStyle === 'sustainability'
-              ? `臺灣地方永續生態探究情境（${sustainabilityTopic}）`
-              : contextStyle === 'experiment'
-              ? '國中生物探究實驗情境（對照組與控制變因）'
+            contextStyle === 'experiment'
+              ? '國中生物探究實驗情境（如葉片澱粉測試、水草冒泡）'
               : contextStyle === 'daily'
-              ? '日常生活與農業生態現象應用'
-              : '圖表數據對照分析',
+              ? '日常生活與農業現象素養情境'
+              : contextStyle === 'chart'
+              ? '圖表數據分析與對照組實驗探究'
+              : '國中生常見生活觀察',
           difficulty,
-          blooms_level: bloomsLevel,
-          sustainability_topic: sustainabilityTopic,
           custom_prompt: customPrompt,
+          scenario_seed: scenarioSeed,
+          previous_questions: previousQuestionTexts.slice(-5),
         }),
       });
 
       const resData = await response.json();
       if (resData.success && resData.data) {
+        if (resData.data.question) {
+          setPreviousQuestionTexts((prev) => [...prev.slice(-10), resData.data.question]);
+        }
+        // Auto-refresh scenario seed for next turn
+        setScenarioSeed(`SEED-${Math.floor(100000 + Math.random() * 900000)}`);
         onQuestionGenerated(resData.data);
       } else {
         const errorMsg =
@@ -147,15 +148,15 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              RAG + Bloom's Taxonomy + 地方永續診斷出題引擎
+              RAG + Pydantic 結構化診斷出題引擎
             </span>
             <span className="text-xs text-slate-400 font-medium hidden sm:inline">• 108 國中生物課綱</span>
           </div>
           <h2 className="text-lg font-bold text-slate-800 tracking-tight">
-            國中生物診斷出題（每題獨特 / 簡單至困難 / 基礎觀念與迷思誘答）
+            國中生物診斷出題與迷思誘答設計
           </h2>
           <p className="text-slate-600 text-xs leading-relaxed">
-            系統嚴格控制每題內容獨特性，支援從【簡單】基礎辨析到【困難】地方永續生態評鑑之階層。每題皆包含 108 課綱正解基礎概念與高誘惑力迷思誘答。
+            系統結合 RAG 檢索 108 國中生物課綱知識庫，強制輸入常見迷思概念以生成 2~3 個精準誘答選項 (Distractors)，並搭配嚴格邊界負向約束 (Guardrails)，絕不出高中生物範疇。
           </p>
         </div>
       </div>
@@ -166,7 +167,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
             <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2.5 uppercase tracking-wider">
               <BookOpen className="w-4 h-4 text-indigo-600" />
-              1. 選擇 108 課綱單元與難易度
+              1. 選擇 108 課綱單元
             </h3>
 
             {/* Unit Picker */}
@@ -188,79 +189,11 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               </select>
             </div>
 
-            {/* Difficulty Scaling Selector */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                  試題難易度 (從簡單到困難)
-                </label>
-                <select
-                  id="select-difficulty"
-                  value={difficulty}
-                  onChange={(e: any) => {
-                    const val = e.target.value;
-                    setDifficulty(val);
-                    syncTeacherSettings({ difficulty: val });
-                  }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="easy">🟢 簡單 (Easy - 基礎概念辨析)</option>
-                  <option value="medium">🟡 中等 (Medium - 實驗探究應用)</option>
-                  <option value="hard">🔴 困難 (Hard - 多變因永續評鑑)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1 flex items-center gap-1">
-                  <Award className="w-3.5 h-3.5 text-purple-600" /> 布魯姆認知階層
-                </label>
-                <select
-                  id="select-blooms-level"
-                  value={bloomsLevel}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setBloomsLevel(val);
-                    syncTeacherSettings({ bloomsLevel: val });
-                  }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-purple-900 focus:outline-none focus:border-purple-500"
-                >
-                  {Object.keys(BLOOMS_TAXONOMY_MAP).map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      {lvl} ({BLOOMS_TAXONOMY_MAP[lvl].substring(0, 10)}...)
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Regional Sustainability Selector */}
-            <div>
-              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1 flex items-center gap-1">
-                <Leaf className="w-3.5 h-3.5 text-emerald-600" /> 地方永續發展與生態探究主題
-              </label>
-              <select
-                id="select-sustainability-topic"
-                value={sustainabilityTopic}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSustainabilityTopic(val);
-                  syncTeacherSettings({ sustainabilityTopic: val });
-                }}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-900 focus:outline-none focus:border-emerald-500"
-              >
-                {REGIONAL_SUSTAINABILITY_TOPICS.map((st) => (
-                  <option key={st.id} value={st.topic}>
-                    🌿 {st.topic} ({st.unit})
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {/* Guardrail Constraints Warning Box */}
             <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg space-y-1.5 text-xs">
               <div className="flex items-center gap-1.5 font-bold text-amber-800">
                 <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600" />
-                <span>負向約束 (Guardrails Constraints 嚴禁高中過載內容):</span>
+                <span>此單元嚴格負向約束 (Guardrails Constraints):</span>
               </div>
               <ul className="list-disc list-inside text-amber-900/80 space-y-0.5 font-mono text-[11px]">
                 {currentDoc.senior_high_prohibited_topics.slice(0, 3).map((topic, idx) => (
@@ -274,13 +207,13 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider">
                   <Layers className="w-4 h-4 text-teal-600" />
-                  2. 目標迷思概念誘答設計
+                  2. 設定目標常見迷思概念清單
                 </h3>
                 <span className="text-xs text-slate-500 font-medium">已選 {selectedMisconceptions.length} 項</span>
               </div>
 
               {/* Preset Checklist */}
-              <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                 {unitMisconceptions.map((item) => {
                   const isChecked = selectedMisconceptions.includes(item.concept);
                   return (
@@ -313,7 +246,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               <div className="flex gap-2 pt-0.5">
                 <input
                   type="text"
-                  placeholder="自訂迷思概念..."
+                  placeholder="自訂迷思概念 (如：植物吸水靠根壓)..."
                   value={customMisconceptionInput}
                   onChange={(e) => setCustomMisconceptionInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleAddCustomMisconception()}
@@ -327,28 +260,145 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
                   <Plus className="w-3.5 h-3.5" /> 新增
                 </button>
               </div>
+
+              {/* Active Misconception Chips */}
+              {selectedMisconceptions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedMisconceptions.map((c, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-medium"
+                    >
+                      <span>{c}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleMisconception(c)}
+                        className="hover:text-red-600"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Context Style Choice */}
-            <div>
-              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                情境類型設定
-              </label>
-              <select
-                id="select-context-style"
-                value={contextStyle}
-                onChange={(e: any) => {
-                  const val = e.target.value;
-                  setContextStyle(val);
-                  syncTeacherSettings({ contextStyle: val });
-                }}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
-              >
-                <option value="sustainability">🌱 臺灣地方永續生態與生物多樣性</option>
-                <option value="experiment">🧪 國中生物探究對照實驗</option>
-                <option value="daily">🏡 日常生活觀察與農業應用</option>
-                <option value="chart">📊 數據圖表對照分析</option>
-              </select>
+            {/* Context Style & Difficulty */}
+            <div className="space-y-3 pt-1">
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                  素養情境風格
+                </label>
+                <select
+                  id="select-context-style"
+                  value={contextStyle}
+                  onChange={(e: any) => {
+                    const val = e.target.value;
+                    setContextStyle(val);
+                    syncTeacherSettings({ contextStyle: val });
+                  }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="experiment">國中生物探究實驗 (對照組、變因控制與數據)</option>
+                  <option value="daily">日常生活現象應用 (生活觀察、農業與健康議題)</option>
+                  <option value="chart">圖表對照數據分析 (24h氣體感測與生理曲線)</option>
+                </select>
+              </div>
+
+              {/* Enhanced Interactive Difficulty Selector with Progression */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                    3. 試題難易度控制 (循序漸進)
+                  </label>
+                  <span className="text-[10px] text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                    目前：{difficulty === 'easy' ? '🟢 簡單' : difficulty === 'medium' ? '🟡 中等' : '🔴 困難'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {/* Easy Card */}
+                  <button
+                    id="btn-diff-easy"
+                    type="button"
+                    onClick={() => {
+                      setDifficulty('easy');
+                      syncTeacherSettings({ difficulty: 'easy' });
+                    }}
+                    className={`p-2.5 rounded-lg border text-left transition relative flex flex-col justify-between ${
+                      difficulty === 'easy'
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-950 ring-2 ring-emerald-400/30 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="font-bold text-xs flex items-center gap-1">
+                        <span>🟢</span> 簡單
+                      </span>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1 py-0.2 rounded bg-emerald-100 text-emerald-800">
+                        Easy
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 leading-tight font-medium">
+                      108 課綱基本概念記憶與辨析，題幹直接明確。
+                    </p>
+                  </button>
+
+                  {/* Medium Card */}
+                  <button
+                    id="btn-diff-medium"
+                    type="button"
+                    onClick={() => {
+                      setDifficulty('medium');
+                      syncTeacherSettings({ difficulty: 'medium' });
+                    }}
+                    className={`p-2.5 rounded-lg border text-left transition relative flex flex-col justify-between ${
+                      difficulty === 'medium'
+                        ? 'bg-amber-50 border-amber-400 text-amber-950 ring-2 ring-amber-400/30 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="font-bold text-xs flex items-center gap-1">
+                        <span>🟡</span> 中等
+                      </span>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1 py-0.2 rounded bg-amber-100 text-amber-800">
+                        Medium
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 leading-tight font-medium">
+                      對照實驗探究、圖表數據分析與日常生活情境。
+                    </p>
+                  </button>
+
+                  {/* Hard Card */}
+                  <button
+                    id="btn-diff-hard"
+                    type="button"
+                    onClick={() => {
+                      setDifficulty('hard');
+                      syncTeacherSettings({ difficulty: 'hard' });
+                    }}
+                    className={`p-2.5 rounded-lg border text-left transition relative flex flex-col justify-between ${
+                      difficulty === 'hard'
+                        ? 'bg-rose-50 border-rose-400 text-rose-950 ring-2 ring-rose-400/30 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="font-bold text-xs flex items-center gap-1">
+                        <span>🔴</span> 困難
+                      </span>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1 py-0.2 rounded bg-rose-100 text-rose-800">
+                        Hard
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 leading-tight font-medium">
+                      多變因綜合分析、生態衝擊評鑑與深度誘答迷思。
+                    </p>
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Custom Extra Prompt */}
@@ -359,7 +409,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               <textarea
                 id="input-custom-prompt"
                 rows={2}
-                placeholder="例如：請著重引導學生區分呼吸作用與氣體吐納之差異..."
+                placeholder="例如：請以『小明用黑紙片遮蓋葉片測試澱粉』為情境題幹..."
                 value={customPrompt}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -370,42 +420,64 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               />
             </div>
 
-            {/* Generate Action Button */}
-            <div className="space-y-2 pt-1">
-              <button
-                id="btn-generate-question"
-                onClick={handleGenerate}
-                disabled={loading}
-                className={`w-full py-3 px-4 rounded-md font-bold text-sm flex items-center justify-center gap-2 shadow transition-colors ${
-                  loading
-                    ? 'bg-slate-300 text-slate-600 cursor-not-allowed'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md active:scale-[0.99]'
-                }`}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-white" />
-                    <span>生成【{difficulty.toUpperCase()} 難度】獨特診斷試題中...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>生成獨特診斷試題 (Pydantic JSON)</span>
-                  </>
-                )}
-              </button>
+            {/* Unique Scenario Seed Setting */}
+            <div className="bg-indigo-50/70 border border-indigo-200/80 p-3 rounded-lg space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 font-bold text-indigo-900 text-xs">
+                  <Fingerprint className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <span>獨一無二情境種子 (Unique Scenario Seed)</span>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-bold">
+                  防重機制 ON
+                </span>
+              </div>
 
-              {currentQuestion && (
+              <div className="flex items-center gap-2">
+                <div className="flex-1 bg-white border border-indigo-200 rounded-md px-2.5 py-1.5 font-mono text-xs font-bold text-indigo-950 flex items-center justify-between shadow-inner">
+                  <span>{scenarioSeed}</span>
+                  <Dices className="w-3.5 h-3.5 text-indigo-500 opacity-80" />
+                </div>
                 <button
-                  onClick={handleGenerate}
-                  disabled={loading}
-                  className="w-full py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-md font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                  id="btn-refresh-scenario-seed"
+                  type="button"
+                  onClick={handleRefreshSeed}
+                  className="px-2.5 py-1.5 bg-white hover:bg-indigo-50 border border-indigo-300 text-indigo-700 rounded-md text-xs font-bold transition flex items-center gap-1 shrink-0 shadow-sm"
+                  title="刷新情境種子，確保產生全新視角的試題"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>再生成一題全新獨特試題 (不重複情境)</span>
+                  <RefreshCw className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>換種子</span>
                 </button>
-              )}
+              </div>
+
+              <p className="text-[11px] text-indigo-900/70 leading-relaxed font-medium">
+                每次點擊出題會自動帶入動態情境種子，結合 RAG 產生全新的人物角色、實驗步驟與觀察數據，確保每題內容完全獨一無二。
+              </p>
             </div>
+
+
+            {/* Generate Action Button */}
+            <button
+              id="btn-generate-question"
+              onClick={handleGenerate}
+              disabled={loading}
+              className={`w-full py-3 px-4 rounded-md font-bold text-sm flex items-center justify-center gap-2 shadow transition-colors ${
+                loading
+                  ? 'bg-slate-300 text-slate-600 cursor-not-allowed'
+                  : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md active:scale-[0.99]'
+              }`}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  <span>檢索 108 課綱並生成診斷試題中...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>生成國中生物診斷試題 (Pydantic JSON)</span>
+                </>
+              )}
+            </button>
 
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
@@ -427,7 +499,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-slate-800">尚未生成診斷試題</h3>
                 <p className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
-                  請在左側選擇 108 課綱單元、難易度 (簡單/中等/困難) 及目標迷思概念，系統將產出完全獨特且包含「基礎概念正解」與「迷思概念誘答」的診斷試題。
+                  請在左側設定 108 課綱單元與目標迷思概念，點擊「生成國中生物診斷試題」即可產出具備高誘惑力錯誤選項的診斷題目。
                 </p>
               </div>
 
@@ -437,7 +509,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition mt-2"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                一鍵生成【難易度：中等 - 獨特診斷範例】
+                一鍵試用【光合作用迷思診斷範例】
               </button>
             </div>
           )}
@@ -446,3 +518,4 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
     </div>
   );
 };
+

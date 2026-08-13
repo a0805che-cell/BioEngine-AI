@@ -1,1 +1,34 @@
 @import "tailwindcss";
+
+/* Custom Scrollbar Styling for compact scroll containers */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(241, 245, 249, 0.8);
+  border-radius: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(199, 210, 254, 0.8);
+  border-radius: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(129, 140, 248, 1);
+}
+
+.custom-scrollbar-amber::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar-amber::-webkit-scrollbar-track {
+  background: rgba(254, 243, 199, 0.6);
+  border-radius: 8px;
+}
+.custom-scrollbar-amber::-webkit-scrollbar-thumb {
+  background: rgba(253, 230, 138, 0.9);
+  border-radius: 8px;
+}
+.custom-scrollbar-amber::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 1);
+}

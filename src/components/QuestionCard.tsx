@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DiagnosticQuestion } from '../types';
-import { CheckCircle2, AlertTriangle, ShieldCheck, Copy, Check, HelpCircle, Layers, FileJson, Award, Leaf } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ShieldCheck, Copy, Check, HelpCircle, Layers, FileJson } from 'lucide-react';
 
 interface QuestionCardProps {
   question: DiagnosticQuestion;
@@ -25,18 +25,6 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ question, onSendToQu
           <span className="px-2.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
             {question.unit || '108 國中生物試題'}
           </span>
-          {question.blooms_level && (
-            <span className="px-2.5 py-0.5 rounded bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold flex items-center gap-1">
-              <Award className="w-3.5 h-3.5 text-purple-600" />
-              布魯姆認知：{question.blooms_level}
-            </span>
-          )}
-          {question.sustainability_topic && (
-            <span className="px-2.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1">
-              <Leaf className="w-3.5 h-3.5 text-emerald-600" />
-              永續生態：{question.sustainability_topic}
-            </span>
-          )}
           <span className="px-2.5 py-0.5 rounded bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-1">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
             🔥 誘答命中：{question.targeted_misconception}
@@ -67,7 +55,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ question, onSendToQu
       {showJson && (
         <div className="bg-slate-900 p-3.5 rounded-lg border border-slate-800 font-mono text-xs text-emerald-400 overflow-x-auto shadow-inner">
           <div className="text-slate-400 text-[10px] uppercase mb-1 font-sans font-bold tracking-wider">
-            // Pydantic DiagnosticQuestion Output Schema (FastAPI)
+            // Pydantic DiagnosticQuestion Output Schema
           </div>
           <pre className="text-[11px] leading-relaxed">{JSON.stringify(question, null, 2)}</pre>
         </div>
@@ -77,7 +65,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ question, onSendToQu
       <div>
         <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
           <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
-          診斷題目內文（108 生態探究與地方永續情境）
+          診斷題目內文（國中生物素養探究情境）
         </h3>
         <p className="text-slate-800 text-sm sm:text-base leading-relaxed bg-slate-50 p-3.5 sm:p-4 rounded-lg border border-slate-200 font-bold whitespace-pre-line shadow-sm">
           {question.question}
@@ -176,3 +164,4 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ question, onSendToQu
     </div>
   );
 };
+
