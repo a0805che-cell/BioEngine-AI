@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { DiagnosticQuestion, TeacherSettings } from '../types';
+import React, { useState, useEffect } from 'react';
+import { DiagnosticQuestion, TeacherSettings, MisconceptionItem } from '../types';
 import { CURRICULUM_DOCS, PRESET_MISCONCEPTIONS } from '../data/curriculumData';
 import { QuestionCard } from './QuestionCard';
 import { Sparkles, ShieldAlert, BookOpen, Layers, Plus, Trash2, Loader2, CheckCircle, RefreshCw, Dices, Fingerprint } from 'lucide-react';
@@ -41,12 +41,46 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [previousQuestionTexts, setPreviousQuestionTexts] = useState<string[]>([]);
 
+  // Load RAG Store Misconception Items (including localStorage overrides)
+  const [allMisconceptions, setAllMisconceptions] = useState<MisconceptionItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('bio_rag_misconceptions_v2');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingIds = new Set(parsed.map((m: MisconceptionItem) => m.id));
+          const missingDefaults = PRESET_MISCONCEPTIONS.filter((m) => !existingIds.has(m.id));
+          return [...parsed, ...missingDefaults];
+        }
+      }
+    } catch (e) {
+      console.error('Failed to parse saved misconceptions:', e);
+    }
+    return PRESET_MISCONCEPTIONS;
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('bio_rag_misconceptions_v2');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingIds = new Set(parsed.map((m: MisconceptionItem) => m.id));
+          const missingDefaults = PRESET_MISCONCEPTIONS.filter((m) => !existingIds.has(m.id));
+          setAllMisconceptions([...parsed, ...missingDefaults]);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [selectedUnit]);
+
   const handleRefreshSeed = () => {
     setScenarioSeed(`SEED-${Math.floor(100000 + Math.random() * 900000)}`);
   };
 
   const currentDoc = CURRICULUM_DOCS.find((d) => d.unit === selectedUnit) || CURRICULUM_DOCS[0];
-  const unitMisconceptions = PRESET_MISCONCEPTIONS.filter((m) => m.unit === selectedUnit);
+  const unitMisconceptions = allMisconceptions.filter((m) => m.unit === selectedUnit);
 
   const syncTeacherSettings = (overrides: Partial<TeacherSettings>) => {
     if (onUpdateTeacherSettings) {
@@ -62,7 +96,7 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
 
   const handleUnitChange = (unit: string) => {
     setSelectedUnit(unit);
-    const newDocMisconceptions = PRESET_MISCONCEPTIONS.filter((m) => m.unit === unit).map((m) => m.concept);
+    const newDocMisconceptions = allMisconceptions.filter((m) => m.unit === unit).map((m) => m.concept);
     const nextMisconceptions = newDocMisconceptions.slice(0, 3);
     setSelectedMisconceptions(nextMisconceptions);
     syncTeacherSettings({ unit, misconceptions: nextMisconceptions });
@@ -81,10 +115,22 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
 
   const handleAddCustomMisconception = () => {
     if (customMisconceptionInput.trim()) {
-      if (!selectedMisconceptions.includes(customMisconceptionInput.trim())) {
-        const next = [...selectedMisconceptions, customMisconceptionInput.trim()];
+      const conceptText = customMisconceptionInput.trim();
+      if (!selectedMisconceptions.includes(conceptText)) {
+        const next = [...selectedMisconceptions, conceptText];
         setSelectedMisconceptions(next);
         syncTeacherSettings({ misconceptions: next });
+      }
+
+      if (!allMisconceptions.some((m) => m.concept === conceptText)) {
+        const newMisc: MisconceptionItem = {
+          id: `custom_${Date.now()}`,
+          unit: selectedUnit,
+          concept: conceptText,
+          description: '由教師於出題控制台自訂新增之目標迷思概念',
+          correct_concept: '對應此自訂迷思的精準診斷與導正觀念',
+        };
+        setAllMisconceptions((prev) => [newMisc, ...prev]);
       }
       setCustomMisconceptionInput('');
     }
@@ -207,39 +253,63 @@ export const QuestionGeneratorTab: React.FC<QuestionGeneratorTabProps> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider">
                   <Layers className="w-4 h-4 text-teal-600" />
-                  2. 設定目標常見迷思概念清單
+                  2. 設定目標常見迷思概念清單 (RAG 迷思與診斷對照)
                 </h3>
                 <span className="text-xs text-slate-500 font-medium">已選 {selectedMisconceptions.length} 項</span>
               </div>
 
-              {/* Preset Checklist */}
-              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                {unitMisconceptions.map((item) => {
-                  const isChecked = selectedMisconceptions.includes(item.concept);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => toggleMisconception(item.concept)}
-                      className={`w-full text-left p-2.5 rounded-lg border text-xs font-medium transition flex items-start gap-2 ${
-                        isChecked
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-semibold'
-                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border shrink-0 ${
+              {/* RAG Misconceptions & Diagnostics Contrast Cards */}
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {unitMisconceptions.length === 0 ? (
+                  <div className="p-4 text-center text-slate-400 text-xs italic bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    此單元尚無預設迷思概念，您可於下方輸入欄位自訂新增
+                  </div>
+                ) : (
+                  unitMisconceptions.map((item) => {
+                    const isChecked = selectedMisconceptions.includes(item.concept);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => toggleMisconception(item.concept)}
+                        className={`w-full text-left p-3 rounded-xl border text-xs transition cursor-pointer space-y-2 ${
                           isChecked
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'border-slate-300 bg-white'
+                            ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 shadow-xs'
+                            : 'bg-slate-50/80 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100/60'
                         }`}
                       >
-                        {isChecked && <CheckCircle className="w-3.5 h-3.5" />}
-                      </span>
-                      <span className="leading-snug">{item.concept}</span>
-                    </button>
-                  );
-                })}
+                        <div className="flex items-start gap-2">
+                          <span
+                            className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border shrink-0 transition ${
+                              isChecked
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {isChecked && <CheckCircle className="w-3.5 h-3.5" />}
+                          </span>
+                          <span className="font-bold text-slate-900 leading-snug flex-1 flex items-start gap-1">
+                            <span className="text-red-500 font-bold shrink-0">❌ 迷思：</span>
+                            <span>{item.concept}</span>
+                          </span>
+                        </div>
+
+                        {item.description && (
+                          <div className="ml-6 text-slate-600 text-[11px] leading-relaxed bg-white/80 p-2 rounded-lg border border-slate-200/70">
+                            <span className="font-semibold text-slate-700">💡 迷思說明：</span>
+                            {item.description}
+                          </div>
+                        )}
+
+                        {item.correct_concept && (
+                          <div className="ml-6 text-emerald-800 text-[11px] font-medium leading-relaxed bg-emerald-100/60 p-2 rounded-lg border border-emerald-200/80 flex items-start gap-1">
+                            <span className="shrink-0 text-emerald-700 font-bold">✅ 診斷對照（正確觀念）：</span>
+                            <span>{item.correct_concept}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
 
               {/* Custom Misconception Input */}
